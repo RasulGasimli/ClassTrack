@@ -1,0 +1,70 @@
+@baseUrl = http://localhost:5080
+
+### Greeting page (open in a browser instead)
+GET {{baseUrl}}/api/v1/greeting
+
+### Teacher A: list their homework
+GET {{baseUrl}}/api/v1/homework
+Authorization: Bearer user-a-token
+
+### Teacher B: list their homework
+GET {{baseUrl}}/api/v1/homework
+Authorization: Bearer user-b-token
+
+### Admin: list all homework
+GET {{baseUrl}}/api/v1/homework
+Authorization: Bearer admin-token
+
+### Teacher A: get homework they own
+GET {{baseUrl}}/api/v1/homework/hw-1001
+Authorization: Bearer user-a-token
+
+### Teacher A: try to read Teacher B's homework (should be 404)
+GET {{baseUrl}}/api/v1/homework/hw-1003
+Authorization: Bearer user-a-token
+
+### No token (should be 401)
+GET {{baseUrl}}/api/v1/homework
+
+### Create homework as Teacher A (should be 201)
+POST {{baseUrl}}/api/v1/homework
+Authorization: Bearer user-a-token
+Content-Type: application/json
+
+{
+  "title": "Graph Theory Exercises",
+  "description": "Solve exercises 1 to 5.",
+  "groupId": "group-cs-1",
+  "dueDate": "2026-12-15T18:00:00+04:00"
+}
+
+### Update homework as Teacher A (should be 200)
+PUT {{baseUrl}}/api/v1/homework/hw-1001
+Authorization: Bearer user-a-token
+Content-Type: application/json
+
+{
+  "title": "Updated Algorithms Homework",
+  "description": "Solve the updated worksheet.",
+  "groupId": "group-cs-1",
+  "dueDate": "2026-12-20T18:00:00+04:00"
+}
+
+### Delete homework as Teacher A (should be 200)
+DELETE {{baseUrl}}/api/v1/homework/hw-1002
+Authorization: Bearer user-a-token
+
+### Missing title (should be 400)
+POST {{baseUrl}}/api/v1/homework
+Authorization: Bearer user-a-token
+Content-Type: application/json
+
+{
+  "description": "This request has no title.",
+  "groupId": "group-cs-1",
+  "dueDate": "2026-12-15T18:00:00+04:00"
+}
+
+### Unknown homework ID (should be 404)
+GET {{baseUrl}}/api/v1/homework/hw-9999
+Authorization: Bearer user-a-token

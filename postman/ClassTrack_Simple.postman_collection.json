@@ -1,0 +1,363 @@
+{
+  "info": {
+    "_postman_id": "7d25f2a1-2a8f-4d1b-8e7c-2a4f5ccf1201",
+    "name": "ClassTrack — Simple API",
+    "description": "Postman requests and test scripts for the simplified ClassTrack API. Run requests in order. The Create request saves the new homework ID so Read, Update, and Delete can use it.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5080" },
+    { "key": "teacherAToken", "value": "user-a-token" },
+    { "key": "teacherBToken", "value": "user-b-token" },
+    { "key": "adminToken", "value": "admin-token" },
+    { "key": "createdHomeworkId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Greeting",
+      "item": [
+        {
+          "name": "Open greeting page",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/greeting",
+            "description": "This endpoint is public. It returns an HTML page, so no token is required."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Response is HTML', function () { pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html'); });",
+                  "pm.test('Page welcomes the user to ClassTrack', function () { pm.expect(pm.response.text()).to.include('Welcome to ClassTrack'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Authentication and access",
+      "item": [
+        {
+          "name": "Teacher A — list own homework (expected 200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{teacherAToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/homework"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Teacher A sees two homework records', function () { pm.expect(pm.response.json().meta.total).to.eql(2); });",
+                  "pm.test('All returned homework belongs to Teacher A', function () { pm.response.json().data.forEach(function (homework) { pm.expect(homework.ownerId).to.eql('user-a'); }); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Teacher B — list own homework (expected 200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{teacherBToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/homework"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Teacher B sees two homework records', function () { pm.expect(pm.response.json().meta.total).to.eql(2); });",
+                  "pm.test('All returned homework belongs to Teacher B', function () { pm.response.json().data.forEach(function (homework) { pm.expect(homework.ownerId).to.eql('user-b'); }); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Administrator — list all homework (expected 200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/homework"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Administrator sees all four initial records', function () { pm.expect(pm.response.json().meta.total).to.eql(4); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Teacher A tries to read Teacher B homework (expected 404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{teacherAToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/homework/hw-1003"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', function () { pm.response.to.have.status(404); });",
+                  "pm.test('Error code is NOT_FOUND', function () { pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Request without a token (expected 401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/homework"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Request with an invalid token (expected 401)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer this-token-is-invalid" }
+            ],
+            "url": "{{baseUrl}}/api/v1/homework"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Teacher A — get own homework hw-1001 (expected 200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{teacherAToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/homework/hw-1001"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Returned homework ID is hw-1001', function () { pm.expect(pm.response.json().data.id).to.eql('hw-1001'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Homework CRUD",
+      "item": [
+        {
+          "name": "Create homework (expected 201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{teacherAToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Graph Theory Exercises\",\n  \"description\": \"Solve exercises 1 to 5 about graph traversal.\",\n  \"groupId\": \"group-cs-1\",\n  \"dueDate\": \"2026-12-15T18:00:00+04:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/homework"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Created homework belongs to Teacher A', function () { pm.expect(pm.response.json().data.ownerId).to.eql('user-a'); });",
+                  "if (pm.response.code === 201) { pm.collectionVariables.set('createdHomeworkId', pm.response.json().data.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read the homework created above (expected 200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{teacherAToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/homework/{{createdHomeworkId}}",
+            "description": "Run Create homework first. Its test script saves the generated ID in the collection variable."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Returned ID matches created ID', function () { pm.expect(pm.response.json().data.id).to.eql(pm.collectionVariables.get('createdHomeworkId')); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update the homework created above (expected 200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{teacherAToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Updated Graph Theory Exercises\",\n  \"description\": \"Complete the updated graph traversal exercises.\",\n  \"groupId\": \"group-cs-1\",\n  \"dueDate\": \"2026-12-18T18:00:00+04:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/homework/{{createdHomeworkId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Title was updated', function () { pm.expect(pm.response.json().data.title).to.eql('Updated Graph Theory Exercises'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete the homework created above (expected 200)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{teacherAToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/homework/{{createdHomeworkId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Delete response has null data', function () { pm.expect(pm.response.json().data).to.eql(null); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Validation and missing resource",
+      "item": [
+        {
+          "name": "Create homework without title (expected 400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{teacherAToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"This request deliberately has no title.\",\n  \"groupId\": \"group-cs-1\",\n  \"dueDate\": \"2026-12-15T18:00:00+04:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/homework"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Error code is VALIDATION_ERROR', function () { pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'); });",
+                  "pm.test('Validation details mention title', function () { pm.expect(pm.response.json().error.details.some(function (item) { return item.field === 'title'; })).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get a homework ID that does not exist (expected 404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{teacherAToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/homework/hw-9999"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
