@@ -1,5 +1,17 @@
+# .NET
 .vs/
 bin/
 obj/
 *.user
 *.suo
+
+# React / Node
+node_modules/
+dist/
+
+# Secrets: never commit API keys, tokens or passwords
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+secrets.json

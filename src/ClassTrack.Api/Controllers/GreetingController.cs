@@ -32,7 +32,7 @@ public class GreetingController : ControllerBase
 
     <h2>Team members</h2>
     <ul>
-        <li>Rasul Gasimli - 20356 - Built the homework API.</li
+        <li>Rasul Gasimli - 20356 - Built the homework API.</li>
     </ul>
 
     <h2>Available endpoints</h2>
