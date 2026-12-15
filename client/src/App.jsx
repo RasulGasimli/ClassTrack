@@ -1,26 +1,55 @@
 import { useEffect, useState } from 'react'
+import { api, hasToken, setToken } from './api'
+import { Spinner } from './components/ui'
+import Login from './pages/Login'
+import Shell from './pages/Shell'
 
-// Temporary start page: checks that React can reach the API and the database.
-// It is replaced by the login page in task 9.
 export default function App() {
-  const [status, setStatus] = useState('Checking...')
+  const [user, setUser] = useState(null)
+  const [checking, setChecking] = useState(hasToken())
 
+  // If a token is saved, ask the server who we are.
   useEffect(() => {
-    fetch('/health')
-      .then((res) => res.text())
-      .then((text) => setStatus(text))
-      .catch(() => setStatus('API not reachable. Is "dotnet run" running?'))
+    if (!hasToken()) return
+    api('/auth/me')
+      .then(setUser)
+      .catch(() => setToken(null))
+      .finally(() => setChecking(false))
   }, [])
 
-  const healthy = status === 'Healthy'
+  // The API helper signals when the token stops working.
+  useEffect(() => {
+    const onSignedOut = () => setUser(null)
+    window.addEventListener('classtrack:signedout', onSignedOut)
+    return () => window.removeEventListener('classtrack:signedout', onSignedOut)
+  }, [])
+
+  if (checking) {
+    return (
+      <div className="center-screen">
+        <Spinner />
+      </div>
+    )
+  }
+
+  if (!user) {
+    return (
+      <Login
+        onSignedIn={(signedInUser, token) => {
+          setToken(token)
+          setUser(signedInUser)
+        }}
+      />
+    )
+  }
 
   return (
-    <main style={{ fontFamily: 'Arial, sans-serif', maxWidth: 600, margin: '60px auto', padding: 24 }}>
-      <h1>ClassTrack</h1>
-      <p>
-        Backend status:{' '}
-        <strong style={{ color: healthy ? '#187342' : '#b3261e' }}>{status}</strong>
-      </p>
-    </main>
+    <Shell
+      user={user}
+      onSignOut={() => {
+        setToken(null)
+        setUser(null)
+      }}
+    />
   )
 }
