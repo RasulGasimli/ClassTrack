@@ -1,0 +1,42 @@
+# Checks the backend's /health endpoint from outside every 5 minutes.
+# After 3 failed attempts it sends a Telegram alert, so the team hears about
+# an outage even when the backend itself is down (FR-12).
+name: Backend health check
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check /health (3 attempts)
+        env:
+          HEALTH_URL: ${{ secrets.HEALTH_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ -z "$HEALTH_URL" ]; then
+            echo "HEALTH_URL secret is not set; skipping the check."
+            exit 0
+          fi
+
+          failures=0
+          for attempt in 1 2 3; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "$HEALTH_URL" || echo "000")
+            if [ "$code" = "200" ]; then
+              echo "Healthy (attempt $attempt)."
+              exit 0
+            fi
+            failures=$((failures + 1))
+            echo "Attempt $attempt failed with HTTP $code."
+            sleep 20
+          done
+
+          text=$(printf '[ALERT] ClassTrack: Backend is down\nmetric: backend_health_failed_checks\nvalue: %s\nthreshold: >= 3\ntime: %s UTC\nresponse steps: docs/monitoring.md#backend-down' "$failures" "$(date -u '+%Y-%m-%d %H:%M:%S')")
+          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=${text}" > /dev/null
+          exit 1

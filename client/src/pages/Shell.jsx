@@ -3,6 +3,7 @@ import TeacherHomework from './TeacherHomework'
 import TeacherProblems from './TeacherProblems'
 import TeacherGroups from './TeacherGroups'
 import TeacherProgress from './TeacherProgress'
+import TeacherMonitoring from './TeacherMonitoring'
 import StudentHomework from './StudentHomework'
 import StudentProgress from './StudentProgress'
 
@@ -11,6 +12,7 @@ const TEACHER_PAGES = [
   { id: 'problems', label: 'Problems', component: TeacherProblems },
   { id: 'groups', label: 'Groups', component: TeacherGroups },
   { id: 'progress', label: 'Progress', component: TeacherProgress },
+  { id: 'monitoring', label: 'Monitoring', component: TeacherMonitoring },
 ]
 
 const STUDENT_PAGES = [

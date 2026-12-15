@@ -1,6 +1,7 @@
 using ClassTrack.Api.Data;
 using ClassTrack.Api.Entities;
 using ClassTrack.Api.Services;
+using ClassTrack.Api.Services.Monitoring;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -21,12 +22,14 @@ public class AuthController : ApiControllerBase
     private readonly AppDbContext db;
     private readonly TokenService tokens;
     private readonly IPasswordHasher<User> hasher;
+    private readonly MonitoringChecks monitoring;
 
-    public AuthController(AppDbContext db, TokenService tokens, IPasswordHasher<User> hasher)
+    public AuthController(AppDbContext db, TokenService tokens, IPasswordHasher<User> hasher, MonitoringChecks monitoring)
     {
         this.db = db;
         this.tokens = tokens;
         this.hasher = hasher;
+        this.monitoring = monitoring;
     }
 
     // POST api/v1/auth/login
@@ -49,7 +52,7 @@ public class AuthController : ApiControllerBase
 
         if (user == null || !passwordOk)
         {
-            OnFailedLogin(email);
+            monitoring.OnFailedLogin(email, user?.Id);
             // The same message for a wrong email and a wrong password,
             // so the answer does not reveal which accounts exist.
             return Unauthorized(Error("INVALID_CREDENTIALS", "Email or password is incorrect."));
@@ -72,10 +75,5 @@ public class AuthController : ApiControllerBase
             return NotFoundError("User");
 
         return Ok(Success("Current user.", new { user.Id, user.FullName, user.Email, user.Role }));
-    }
-
-    // Hook for monitoring (repeated failed sign-ins alert).
-    private void OnFailedLogin(string email)
-    {
     }
 }

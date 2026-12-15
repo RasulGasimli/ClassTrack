@@ -1,9 +1,11 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using ClassTrack.Api.Data;
 using ClassTrack.Api.Entities;
 using ClassTrack.Api.Services;
 using ClassTrack.Api.Services.Ai;
+using ClassTrack.Api.Services.Monitoring;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -63,6 +65,13 @@ builder.Services.AddScoped<TagSuggestionService>();
 builder.Services.AddScoped<GroupSummaryService>();
 builder.Services.AddScoped<TagEvaluation>();
 
+// Monitoring and alerting (FR-12): live metrics, checks every 15 s, Telegram alerts.
+builder.Services.AddHttpClient("telegram");
+builder.Services.AddSingleton<MonitoringState>();
+builder.Services.AddSingleton<AlertService>();
+builder.Services.AddSingleton<MonitoringChecks>();
+builder.Services.AddHostedService<MonitoringWorker>();
+
 // Health checks: /health answers "Healthy" only when the API is up
 // and the database can be reached (used later by monitoring, FR-12).
 builder.Services.AddHealthChecks()
@@ -78,6 +87,40 @@ using (var scope = app.Services.CreateScope())
     db.Database.Migrate();
     DbSeeder.Seed(db);
 }
+
+// Measures every API request (response time, server errors) and turns unhandled
+// errors into a JSON 500 answer instead of a crash page.
+app.Use(async (context, next) =>
+{
+    var watch = Stopwatch.StartNew();
+    try
+    {
+        await next();
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(ex, "Unhandled error on {Path}", context.Request.Path);
+        if (!context.Response.HasStarted)
+        {
+            context.Response.StatusCode = 500;
+            await context.Response.WriteAsJsonAsync(new
+            {
+                success = false,
+                error = new { code = "SERVER_ERROR", message = "Something went wrong on the server." }
+            });
+        }
+        else
+        {
+            throw;
+        }
+    }
+    finally
+    {
+        if (context.Request.Path.StartsWithSegments("/api"))
+            context.RequestServices.GetRequiredService<MonitoringChecks>()
+                .OnRequest(watch.ElapsedMilliseconds, context.Response.StatusCode);
+    }
+});
 
 app.UseAuthentication();
 app.UseAuthorization();
