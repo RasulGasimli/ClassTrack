@@ -1,190 +1,148 @@
-# ClassTrack — Simple API Prototype
+# ClassTrack
 
-ClassTrack is a small ASP.NET Core API for teachers to create and manage homework for their groups. This version uses a simple in-memory list instead of a database.
+ClassTrack is a web application that helps teachers manage students, programming problems, homework and progress in one place. Teachers organize students into groups, build a tagged problem bank and assign homework with deadlines. Students see their homework and tick the problems they have completed, and teachers follow progress by student and by group. Two AI features suggest tags for problems and summarize a group's progress, and a monitoring system sends Telegram alerts when something goes wrong.
 
-## 1. What is included?
+CSCI 3509 – Intro to Software Engineering, term project. Author: Rasul Gasimli (20356).
 
-- Create, read, update, and delete homework.
-- Three fixed tokens: Teacher A, Teacher B, and Administrator.
-- Each teacher can manage only their own homework.
-- Administrator can manage all homework.
-- Basic validation for required fields and date format.
-- A styled HTML greeting page.
+## Features
 
-This is a prototype for the assignment. It does not have real login, passwords, a database, student submissions, or progress calculations.
+| Area | What it does | Requirement |
+|---|---|---|
+| Sign-in | Email + password (hashed), signed JWT token, Teacher / Student roles checked on the server | FR-01, FR-08 |
+| Groups | Teachers create groups and add or remove students | FR-02 |
+| Problem bank | Create, edit, tag, search and delete problems | FR-03 |
+| Homework | Assign problems to a group with a due date | FR-04 |
+| Student homework | Students see their homework and mark problems completed (or undo) | FR-05, FR-06 |
+| Progress | Students see their own progress; teachers see it by student and by homework | FR-07 |
+| AI tag suggestions | Gemini suggests tags from the existing tag list; answer checked; keyword fallback | FR-09 |
+| AI group summary | Gemini writes a short summary from the numbers; answer checked; rule-based fallback | FR-10 |
+| Frontend | Responsive React app talking to the REST API | FR-11 |
+| Monitoring | `/health`, system/security/business/AI metrics, Telegram alerts, GitHub Actions check | FR-12 |
 
-## 2. Files and what they do
+More detail: [use cases](docs/use-cases.md) · [AI feature and evaluation](docs/ai-feature.md) · [monitoring and response steps](docs/monitoring.md) · [AI-use disclosure](docs/ai-use-disclosure.md)
 
-There are only four important source files:
+## Tech stack
 
-| File | Purpose |
-|---|---|
-| `Program.cs` | Starts the ASP.NET Core application and connects the controllers. |
-| `Models/Homework.cs` | Describes what a homework item contains. It also has the input model. |
-| `Controllers/HomeworkController.cs` | Contains all homework endpoints, mock-token checks, owner checks, and validation. |
-| `Controllers/GreetingController.cs` | Returns the HTML greeting page. |
+- **Frontend:** React (Vite), plain CSS
+- **Backend:** C#, ASP.NET Core Web API (.NET 10), Entity Framework Core
+- **Database:** SQL Server Express
+- **AI:** Google Gemini API (called only from the backend)
+- **Monitoring:** ASP.NET Core Health Checks, a background monitoring service, Telegram Bot API, GitHub Actions
+- **Tests:** xUnit with the EF Core in-memory provider
 
-There are no database services, custom authentication classes, middleware, or extra packages in this simple version.
+```
+Browser (React, :5173) ──/api──▶ ASP.NET Core API (:5080) ──▶ SQL Server Express
+                                        │
+                                        ├──▶ Google Gemini (AI features)
+                                        └──▶ Telegram Bot API (alerts)
+GitHub Actions ──every 5 min──▶ /health ──▶ Telegram (if down)
+```
 
-## 3. Run the project
+## Set up from scratch (Windows)
 
-You need the .NET 10 SDK.
+### 1. Install
 
-Open a terminal in the folder containing `ClassTrack.sln`, then run:
+- [.NET SDK 10 or newer](https://dotnet.microsoft.com/download)
+- [Node.js LTS](https://nodejs.org) — or `winget install OpenJS.NodeJS.LTS`
+- [SQL Server Express](https://www.microsoft.com/sql-server/sql-server-downloads) with the default instance name `SQLEXPRESS`
+- Git
+
+If PowerShell refuses to run `npm` ("running scripts is disabled"), run once:
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
+
+### 2. Get the code
+
+```powershell
+git clone https://github.com/RasulGasimli/ClassTrack.git
+cd ClassTrack
+```
+
+### 3. Configure secrets (never committed)
 
 ```powershell
 cd src/ClassTrack.Api
-dotnet restore
+dotnet user-secrets set "Gemini:ApiKey" "<key from https://aistudio.google.com/apikey>"
+dotnet user-secrets set "Telegram:BotToken" "<token from @BotFather>"
+dotnet user-secrets set "Telegram:ChatId" "<your chat id>"
+```
+
+Optional: `dotnet user-secrets set "Jwt:Key" "<any random text of 32+ characters>"` keeps users signed in across API restarts.
+Without the Gemini key the AI features use their fallbacks; without Telegram, alerts are only logged.
+
+The database connection is in `src/ClassTrack.Api/appsettings.json` (`Server=.\SQLEXPRESS;Database=ClassTrack;Trusted_Connection=True`). Change it if your SQL Server instance has another name.
+
+### 4. Run the backend
+
+```powershell
+cd src/ClassTrack.Api
 dotnet run
 ```
 
-The API runs at:
+On first start the API creates the `ClassTrack` database from the migrations and fills it with demo data. Check http://localhost:5080/health — it should say `Healthy`.
 
-```text
-http://localhost:5080
+### 5. Run the frontend (second terminal)
+
+```powershell
+cd client
+npm install
+npm run dev
 ```
 
-Open the greeting page:
+Open http://localhost:5173.
 
-```text
-http://localhost:5080/api/v1/greeting
+### Demo accounts
+
+All passwords: `Demo123!`
+
+| Role | Email |
+|---|---|
+| Teacher | `leyla@classtrack.local`, `kamran@classtrack.local` |
+| Student | `nigar@classtrack.local`, `murad@classtrack.local`, `aydan@classtrack.local`, `elvin@classtrack.local`, `sabina@classtrack.local`, `tural@classtrack.local` |
+
+## Automated tests
+
+```powershell
+dotnet test
 ```
 
-## 4. Mock users
+The tests cover sign-in, role and ownership checks, input validation, marking problems, the AI output checks and fallbacks, the evaluation scoring and the alert format.
 
-Add this header to every homework request:
+## AI evaluation
 
-```http
-Authorization: Bearer user-a-token
-```
+Sign in as a teacher and call `POST /api/v1/ai/evaluate` (about a minute). It runs 20 problems with known tags and reports hit rate, precision, recall, error rate and response time for Gemini and for the keyword baseline. Results are in [docs/ai-feature.md](docs/ai-feature.md).
 
-| User | Token | Permission |
+## API overview
+
+All endpoints are under `/api/v1` and need `Authorization: Bearer <token>` except sign-in. Answers have the form `{ "success": true, "message": ..., "data": ... }` or `{ "success": false, "error": { "code", "message", "details" } }`.
+
+| Method | Endpoint | Who |
 |---|---|---|
-| Teacher A | `user-a-token` | Can manage homework with owner ID `user-a`. |
-| Teacher B | `user-b-token` | Can manage homework with owner ID `user-b`. |
-| Administrator | `admin-token` | Can manage all homework. |
+| POST | `/auth/login`, GET `/auth/me` | anyone / signed in |
+| GET, POST, PUT, DELETE | `/groups`, `/groups/{id}`, `/groups/{id}/students` | teacher |
+| GET | `/students` | teacher |
+| GET, POST | `/tags` | signed in / teacher |
+| GET, POST, PUT, DELETE | `/problems?search=&tag=`, `/problems/{id}` | teacher |
+| GET | `/homework`, `/homework/{id}` | teacher or student |
+| POST, PUT, DELETE | `/homework`, `/homework/{id}` | teacher |
+| POST, DELETE | `/homework/{id}/problems/{problemId}/complete` | student |
+| GET | `/progress/groups/{groupId}` / `/progress/me` | teacher / student |
+| POST | `/ai/suggest-tags`, `/ai/groups/{id}/summary`, `/ai/evaluate` | teacher |
+| GET, POST | `/monitoring/metrics`, `/monitoring/test-alert`, `/monitoring/simulate/...` | teacher |
+| GET | `/health` (outside `/api/v1`) | anyone |
 
-These tokens are fixed examples for the assignment. They are not real security or login.
+Ready-made requests: [examples/requests.http](examples/requests.http).
 
-## 5. Endpoints
+## Project structure
 
-| Method | Endpoint | What it does |
-|---|---|---|
-| GET | `/api/v1/greeting` | Opens the HTML greeting page. No token needed. |
-| GET | `/api/v1/homework` | Gets the homework visible to the current user. |
-| GET | `/api/v1/homework/{id}` | Gets one homework item. |
-| POST | `/api/v1/homework` | Creates homework. |
-| PUT | `/api/v1/homework/{id}` | Updates homework. |
-| DELETE | `/api/v1/homework/{id}` | Deletes homework. |
-
-All homework endpoints need one of the three tokens above.
-
-## 6. Homework fields
-
-When creating or updating homework, send these fields:
-
-| Field | Meaning | Validation |
-|---|---|---|
-| `title` | Homework title | Required, 3–100 characters. |
-| `description` | Instructions | Required, maximum 1000 characters. |
-| `groupId` | Group receiving the homework | Required, maximum 50 characters. |
-| `dueDate` | Homework deadline | Required, must be a valid date. |
-
-The API sets `id` and `ownerId` itself. Do not send those fields in the request body.
-
-## 7. Example request
-
-Create homework using Postman:
-
-- Method: `POST`
-- URL: `http://localhost:5080/api/v1/homework`
-- Header: `Authorization` = `Bearer user-a-token`
-- Header: `Content-Type` = `application/json`
-- Body: raw JSON
-
-```json
-{
-  "title": "Graph Theory Exercises",
-  "description": "Solve exercises 1 to 5.",
-  "groupId": "group-cs-1",
-  "dueDate": "2026-12-15T18:00:00+04:00"
-}
 ```
-
-The expected status is `201 Created`.
-
-More ready-to-send requests are in `examples/requests.http`.
-
-## 8. How authorization works
-
-The code reads the `Authorization` header and checks the token:
-
-- `user-a-token` means Teacher A (`user-a`).
-- `user-b-token` means Teacher B (`user-b`).
-- `admin-token` means Administrator.
-- Any other token, or no token, returns `401 Unauthorized`.
-
-When a teacher requests a homework item, the API checks whether its `OwnerId` matches that teacher. If it does not match, the API returns `404 Not Found`. The administrator skips this owner check.
-
-## 9. Mock data
-
-The project starts with four homework records:
-
-- `hw-1001` and `hw-1002` belong to Teacher A.
-- `hw-1003` and `hw-1004` belong to Teacher B.
-- `hw-9999` does not exist and can be used to test a 404 response.
-
-All data is stored in a static in-memory list. Creating, updating, or deleting data changes the list while the API is running. Restarting the API restores the four original records.
-
-## 10. Test with Postman
-
-The project includes a Postman collection with ready-to-use requests **and test scripts**:
-
-```text
-postman/ClassTrack_Simple.postman_collection.json
+client/                     React frontend (pages/, components/, api.js)
+src/ClassTrack.Api/
+  Controllers/              REST endpoints
+  Entities/                 Database tables
+  Data/                     DbContext (keys, constraints) and demo data
+  Migrations/               EF Core migrations
+  Services/                 Tokens, progress, AI (Ai/), monitoring (Monitoring/)
+tests/ClassTrack.Tests/     xUnit tests
+docs/                       Use cases, AI feature, monitoring, AI-use disclosure
+.github/workflows/          Backend health check
 ```
-
-To use it:
-
-1. Start the API with `dotnet run`.
-2. Open Postman and click **Import**.
-3. Select `postman/ClassTrack_Simple.postman_collection.json`.
-4. Open the imported **ClassTrack — Simple API** collection.
-5. Send the requests in order. The collection is grouped into Greeting, Authentication and access, Homework CRUD, and Validation.
-
-The collection's test scripts automatically check expected status codes and some response values. For example, they check that Teacher A sees only their own homework and that a missing title returns `400 Bad Request`.
-
-Run these CRUD requests in order: **Create homework**, **Read the homework created above**, **Update the homework created above**, and **Delete the homework created above**. The Create request's test script saves the new homework ID in a collection variable, and the next three requests use that ID automatically.
-
-The collection uses the `http://localhost:5080` base URL and the three mock tokens listed above. You can change these in the collection's **Variables** tab if needed.
-
-You can also use the plain HTTP examples in `examples/requests.http` if you prefer testing inside Visual Studio Code.
-
-## 11. Response examples
-
-A successful response looks like:
-
-```json
-{
-  "success": true,
-  "message": "Homework retrieved successfully.",
-  "data": {
-    "id": "hw-1001",
-    "title": "Introduction to Algorithms"
-  }
-}
-```
-
-An error response looks like:
-
-```json
-{
-  "success": false,
-  "error": {
-    "code": "NOT_FOUND",
-    "message": "Homework was not found."
-  }
-}
-```
-
-Validation errors also have a `details` list showing which field is wrong.
