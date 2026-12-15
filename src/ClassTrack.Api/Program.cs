@@ -17,6 +17,15 @@ builder.Services.AddHealthChecks()
 
 var app = builder.Build();
 
+// Create or update the tables from the migrations, then add demo data
+// if the database is empty.
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.Migrate();
+    DbSeeder.Seed(db);
+}
+
 app.MapControllers();
 app.MapHealthChecks("/health");
 
