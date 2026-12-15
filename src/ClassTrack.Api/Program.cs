@@ -52,6 +52,9 @@ builder.Services
     });
 builder.Services.AddAuthorization();
 
+// Application services.
+builder.Services.AddScoped<ProgressService>();
+
 // Health checks: /health answers "Healthy" only when the API is up
 // and the database can be reached (used later by monitoring, FR-12).
 builder.Services.AddHealthChecks()

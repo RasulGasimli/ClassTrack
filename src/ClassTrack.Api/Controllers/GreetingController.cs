@@ -28,21 +28,21 @@ public class GreetingController : ControllerBase
 <body>
 <main>
     <h1>Welcome to ClassTrack</h1>
-    <p>ClassTrack helps teachers create homework for their groups and manage assignments.</p>
+    <p>ClassTrack helps teachers manage students, programming problems, homework and progress in one place.</p>
 
     <h2>Team members</h2>
     <ul>
-        <li>Rasul Gasimli - 20356 - Built the homework API.</li>
+        <li>Rasul Gasimli - 20356 - Backend, frontend, AI integration, monitoring, testing.</li>
     </ul>
 
-    <h2>Available endpoints</h2>
+    <h2>Main endpoints</h2>
     <ul>
-        <li><code>GET /api/v1/greeting</code> — Show this page.</li>
-        <li><code>GET /api/v1/homework</code> — Get homework visible to the current user.</li>
-        <li><code>GET /api/v1/homework/{id}</code> — Get one homework item.</li>
-        <li><code>POST /api/v1/homework</code> — Create homework.</li>
-        <li><code>PUT /api/v1/homework/{id}</code> — Update homework.</li>
-        <li><code>DELETE /api/v1/homework/{id}</code> — Delete homework.</li>
+        <li><code>GET /health</code> — API and database status.</li>
+        <li><code>POST /api/v1/auth/login</code> — Sign in, returns a token.</li>
+        <li><code>/api/v1/groups</code>, <code>/api/v1/students</code> — Groups and members (teachers).</li>
+        <li><code>/api/v1/problems</code>, <code>/api/v1/tags</code> — Problem bank with tags and search.</li>
+        <li><code>/api/v1/homework</code> — Homework; students mark problems completed.</li>
+        <li><code>/api/v1/progress</code> — Progress by student and group.</li>
     </ul>
 
     <p class='status'>API is running — version v1</p>
