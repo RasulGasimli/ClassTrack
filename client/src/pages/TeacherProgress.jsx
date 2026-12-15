@@ -111,8 +111,53 @@ export default function TeacherProgress() {
               )}
             </section>
           </div>
+
+          <AiSummary groupId={data.groupId} />
         </>
       )}
     </>
+  )
+}
+
+// UC-5: AI summary of the group's progress, with a rule-based fallback on the server.
+function AiSummary({ groupId }) {
+  const [state, setState] = useState(null)
+
+  async function run() {
+    setState({ loading: true })
+    try {
+      setState(await api(`/ai/groups/${groupId}/summary`, { method: 'POST' }))
+    } catch (err) {
+      setState({ error: err.message })
+    }
+  }
+
+  const labels = { ai: 'AI', fallback: 'Fallback', 'no-data': 'No data' }
+
+  return (
+    <section className="panel ai-panel">
+      <div className="ai-panel-head">
+        <div>
+          <h2>Summary</h2>
+          <p className="muted small">A short written overview of this group, made from the numbers above.</p>
+        </div>
+        <button className="btn btn-ai" onClick={run} disabled={state?.loading}>
+          {state?.loading ? 'Writing…' : state?.summary ? 'Summarize again' : 'Summarize with AI'}
+        </button>
+      </div>
+      {state?.error && <div className="alert alert-error">{state.error}</div>}
+      {state?.summary && (
+        <>
+          <p className="ai-text">{state.summary}</p>
+          <div className="meta-row">
+            <span>
+              <span className={`badge ${state.source === 'ai' ? 'badge-ai' : 'badge-warn'}`}>{labels[state.source]}</span>
+              {state.source === 'fallback' && <span className="small"> AI unavailable — summary built from the numbers.</span>}
+            </span>
+            {state.elapsedMs > 0 && <span>{(state.elapsedMs / 1000).toFixed(1)} s</span>}
+          </div>
+        </>
+      )}
+    </section>
   )
 }

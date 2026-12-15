@@ -3,6 +3,7 @@ using System.Text;
 using ClassTrack.Api.Data;
 using ClassTrack.Api.Entities;
 using ClassTrack.Api.Services;
+using ClassTrack.Api.Services.Ai;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -54,6 +55,13 @@ builder.Services.AddAuthorization();
 
 // Application services.
 builder.Services.AddScoped<ProgressService>();
+
+// AI (Gemini). The key is read from user secrets or the environment, never from the frontend.
+builder.Services.AddHttpClient<GeminiClient>();
+builder.Services.AddSingleton<AiMetrics>();
+builder.Services.AddScoped<TagSuggestionService>();
+builder.Services.AddScoped<GroupSummaryService>();
+builder.Services.AddScoped<TagEvaluation>();
 
 // Health checks: /health answers "Healthy" only when the API is up
 // and the database can be reached (used later by monitoring, FR-12).

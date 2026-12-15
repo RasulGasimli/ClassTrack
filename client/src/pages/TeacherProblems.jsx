@@ -143,6 +143,7 @@ function ProblemForm({ problem, tags, onTagCreated, onClose, onSaved }) {
   const [errors, setErrors] = useState({})
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+  const [ai, setAi] = useState(null) // { loading } or the last AI answer
 
   const toggleTag = (id) => setTagIds(tagIds.includes(id) ? tagIds.filter((x) => x !== id) : [...tagIds, id])
 
@@ -155,6 +156,21 @@ function ProblemForm({ problem, tags, onTagCreated, onClose, onSaved }) {
       setNewTag('')
     } catch (err) {
       setErrors({ ...errors, newTag: err.details?.[0]?.message || err.message })
+    }
+  }
+
+  // UC-2: ask the server for AI tag suggestions; the teacher approves them.
+  async function suggestTags() {
+    setAi({ loading: true })
+    setErrors({})
+    try {
+      const result = await api('/ai/suggest-tags', { method: 'POST', body: { title, description } })
+      setAi(result)
+      if (result.tags.length) setTagIds(result.tags.map((t) => t.id))
+    } catch (err) {
+      setAi(null)
+      if (err instanceof ApiError && err.details.length) setErrors(err.fieldErrors())
+      else setMessage(err.message)
     }
   }
 
@@ -187,6 +203,24 @@ function ProblemForm({ problem, tags, onTagCreated, onClose, onSaved }) {
         <Field label="Description" error={errors.description}>
           <textarea rows={5} value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>
+
+        <div className="ai-row">
+          <button type="button" className="btn btn-ai" onClick={suggestTags} disabled={ai?.loading}>
+            {ai?.loading ? 'Asking AI…' : 'Suggest tags with AI'}
+          </button>
+          <span className="muted small">Uses the title and description. You can change the result.</span>
+        </div>
+        {ai && !ai.loading && (
+          <div className={`alert ${ai.source === 'ai' ? 'alert-info' : 'alert-warn'}`}>
+            <span>
+              <span className={`badge ${ai.source === 'ai' ? 'badge-ai' : 'badge-warn'}`}>
+                {ai.source === 'ai' ? 'AI' : 'Fallback'}
+              </span>{' '}
+              {ai.message}
+            </span>
+            <span className="small">{(ai.elapsedMs / 1000).toFixed(1)} s</span>
+          </div>
+        )}
 
         <Field label="Tags" error={errors.tagIds} hint="Click to select. Up to 6 tags.">
           <div className="tags tags-pick">
